@@ -2,159 +2,100 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Random Imgur</title>
 <style>
   :root {
-    --bg: #f6f6f4; --fg: #1d1d1b; --muted: #6b6b66; --card: #ffffff;
-    --line: #dcdcd6; --accent: #1bb76e; --warn: #b45309; --err: #c0392b;
+    --bg: #f6f6f4; --fg: #1d1d1b; --muted: #6b6b66; --stage: #e9e9e5;
+    --accent: #1bb76e; --accent-press: #16985b;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #141414; --fg: #ececea; --muted: #9a9a94; --card: #1e1e1e; --line: #333; --accent: #2bd583; --warn: #f59e0b; --err: #ff6b5b; }
+    :root { --bg: #121212; --fg: #ececea; --muted: #9a9a94; --stage: #1c1c1c; --accent: #22c574; --accent-press: #1ba463; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-    font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-  header { padding: 20px 16px 8px; max-width: 1200px; margin: 0 auto; }
-  h1 { margin: 0 0 4px; font-size: 22px; }
-  .sub { color: var(--muted); font-size: 13px; margin: 0; }
-  .controls { max-width: 1200px; margin: 0 auto; padding: 12px 16px 4px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  button, select { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  button:disabled { opacity: .5; cursor: default; }
-  label { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
-  .stats { max-width: 1200px; margin: 0 auto; padding: 4px 16px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-  .stats.err { color: var(--err); }
-  .warn { max-width: 1200px; margin: 0 auto; padding: 0 16px; color: var(--warn); font-size: 13px; }
-  .hide { display: none !important; }
-  #grid { max-width: 1200px; margin: 0 auto; padding: 16px; columns: 4 240px; column-gap: 12px; }
-  .item { break-inside: avoid; margin: 0 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .item img { display: block; width: 100%; height: auto; cursor: zoom-in; }
-  .item .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 6px 10px; font-size: 12px; color: var(--muted); }
-  .item a { color: inherit; }
-  #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; z-index: 10; cursor: zoom-out; }
-  #viewer img { max-width: 96vw; max-height: 92vh; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: 15px/1.5 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    /* fixed three-row layout: title / image / controls — controls never move */
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100dvh; overflow: hidden;
+  }
+  h1 { margin: 0; padding: 14px 16px 10px; font-size: 18px; text-align: center; letter-spacing: .02em; }
+  #stage {
+    position: relative; margin: 0 16px; border-radius: 12px; background: var(--stage);
+    overflow: hidden; display: flex; align-items: center; justify-content: center;
+  }
+  #photo { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-in; }
+  #photo[hidden] { display: none; }
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+  #loading[hidden] { display: none; }
+  .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--muted); border-top-color: transparent; opacity: .6; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .bottom { padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #link {
+    height: 20px; max-width: 100%; font-size: 13px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+  }
+  #link a { color: inherit; }
+  #next {
+    width: min(360px, 100%); height: 56px; border: 0; border-radius: 14px;
+    background: var(--accent); color: #fff; font: inherit; font-size: 17px; font-weight: 700;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  #next:active { background: var(--accent-press); transform: translateY(1px); }
+  #next:disabled { opacity: .55; cursor: default; }
+  #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; z-index: 10; cursor: zoom-out; }
   #viewer.open { display: flex; }
-  footer { max-width: 1200px; margin: 0 auto; padding: 16px; color: var(--muted); font-size: 12px; }
+  #viewer img { max-width: 98vw; max-height: 96vh; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Random Imgur</h1>
-  <p class="sub">2013年〜現在の Imgur 画像をランダムに表示します。</p>
-</header>
+<h1>Random Imgur</h1>
 
-<div class="controls">
-  <button id="go" class="primary">ランダム表示</button>
-  <button id="stop" disabled>停止</button>
-  <label>方式
-    <select id="mode">
-      <option value="reddit" selected>Reddit過去ログ（高ヒット率）</option>
-      <option value="brute">ランダムID（低ヒット率）</option>
-    </select>
-  </label>
-  <label>枚数
-    <select id="count">
-      <option>1</option><option>4</option><option selected>12</option><option>24</option><option>48</option>
-    </select>
-  </label>
-  <span id="redditOpts">
-    <label>期間 <select id="fromY"></select> 〜 <select id="toY"></select></label>
-    <label><input type="checkbox" id="sfw" checked> NSFWを除外</label>
-  </span>
-  <span id="bruteOpts" class="hide">
-    <label>ID長
-      <select id="len">
-        <option value="7" selected>7文字（2013〜）</option>
-        <option value="5">5文字（〜2012頃）</option>
-      </select>
-    </label>
-  </span>
-  <label><input type="checkbox" id="append"> 追加表示</label>
+<div id="stage">
+  <img id="photo" alt="" referrerpolicy="no-referrer" hidden>
+  <div id="loading"><div class="spinner"></div><span id="loadingText">画像を探しています…</span></div>
 </div>
-<div class="stats" id="stats">待機中</div>
-<p class="warn">⚠ ランダム表示のため、不適切な画像が表示される可能性があります。</p>
 
-<main id="grid"></main>
-<div id="viewer"><img alt=""></div>
+<div class="bottom">
+  <div id="link">&nbsp;</div>
+  <button id="next" disabled>ランダム</button>
+</div>
 
-<footer>
-  <b>Reddit過去ログ方式</b>：Reddit の投稿アーカイブ（<a href="https://arctic-shift.photon-reddit.com/" target="_blank" rel="noopener">Arctic Shift</a>）から、
-  指定期間内のランダムな時刻に投稿された i.imgur.com の画像リンクを取得し、まだ Imgur 上に残っている画像だけを表示します。<br>
-  <b>ランダムID方式</b>：IDを完全ランダムに生成して存在確認します（7文字IDのヒット率は約0.1%）。<br>
-  削除済み画像は <code>removed.png</code>（161×81）が返るので、それを除外しています。
-</footer>
+<div id="viewer"><img alt="" referrerpolicy="no-referrer"></div>
 
 <script>
+// ===== settings =====
 const API = "https://arctic-shift.photon-reddit.com/api/posts/search";
+const START = Date.UTC(2013, 0, 1) / 1000;
+const QUEUE_READY = 3;     // hits needed before the first image is shown
+const QUEUE_MAX = 15;      // keep this many images preloaded in the background
+const WORKERS = 6;
+const SFW_ONLY = true;
 const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-const START_YEAR = 2013;
+
 const $ = (id) => document.getElementById(id);
-const grid = $("grid"), stats = $("stats");
-
-// ---- year selectors ----
-const nowYear = new Date().getFullYear();
-for (let y = START_YEAR; y <= nowYear; y++) {
-  $("fromY").add(new Option(y, y));
-  $("toY").add(new Option(y, y));
-}
-$("fromY").value = START_YEAR; $("toY").value = nowYear;
-$("mode").onchange = () => {
-  const r = $("mode").value === "reddit";
-  $("redditOpts").classList.toggle("hide", !r);
-  $("bruteOpts").classList.toggle("hide", r);
-};
-
-// ---- state ----
-let running = false, tried = 0, found = 0, target = 0, errStreak = 0, apiCalls = 0, apiFails = 0;
-let pool = [];            // candidates from Reddit: {id, date, sub, post, title}
-let fetching = null;      // in-flight pool refill promise
-const seen = new Set();
-
-function setStats(text, isErr = false) {
-  stats.textContent = text;
-  stats.classList.toggle("err", isErr);
-}
-function updateStats(extra = "") {
-  const rate = tried ? ((found / tried) * 100).toFixed(1) : "0.0";
-  setStats(`確認 ${tried} / 表示 ${found}（${rate}%）${extra}`);
-}
+const photo = $("photo"), loading = $("loading"), linkBox = $("link"), btn = $("next");
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-// ---- existence check ----
-// Resolves true if the image still exists on Imgur.
-function probe(id) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.referrerPolicy = "no-referrer";
-    const t = setTimeout(() => { img.src = ""; resolve(false); }, 8000);
-    img.onload = () => {
-      clearTimeout(t);
-      errStreak = 0;
-      resolve(!(img.naturalWidth === 161 && img.naturalHeight === 81));
-    };
-    img.onerror = () => { clearTimeout(t); errStreak++; resolve(false); };
-    img.src = `https://i.imgur.com/${id}t.jpg`;
-  });
-}
+// ===== state =====
+const queue = [];          // ready-to-show hits (already downloaded)
+let pool = [];             // unverified candidates
+let fetching = null;
+let useArchive = true, apiFails = 0, errStreak = 0;
+let waiting = false;       // user pressed the button while the queue was empty
+let started = false;
+const seen = new Set();
 
-// ---- Reddit archive source ----
+// ===== candidate source 1: Reddit archive =====
 const ID_RE = /i\.imgur\.com\/([A-Za-z0-9]{5,8})\.(?:jpe?g|png|gifv?|mp4|webp)/i;
 function extractId(url) {
   const m = ID_RE.exec(url || "");
   if (!m) return null;
   let id = m[1];
-  // 6 or 8 chars = 5/7-char ID plus a size suffix (s, t, m, l, h, b)
-  if (id.length === 6 || id.length === 8) id = id.slice(0, -1);
+  if (id.length === 6 || id.length === 8) id = id.slice(0, -1); // strip size suffix
   return id;
-}
-
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
 }
 
 async function queryWindow(prefix, after, before) {
@@ -162,16 +103,10 @@ async function queryWindow(prefix, after, before) {
     url: prefix, after: String(after), before: String(before),
     limit: "100", sort: "asc", fields: "id,url,created_utc,subreddit,over_18,title",
   });
-  if ($("sfw").checked) p.set("over_18", "false");
-  for (let attempt = 0; attempt < 3; attempt++) {
+  if (SFW_ONLY) p.set("over_18", "false");
+  for (let i = 0; i < 3; i++) {
     const res = await fetch(`${API}?${p}`);
-    apiCalls++;
-    if (res.status === 429) {
-      const wait = Number(res.headers.get("X-RateLimit-Reset")) || 5;
-      setStats(`アーカイブAPIの制限中… ${wait}秒待機`);
-      await sleep(wait * 1000);
-      continue;
-    }
+    if (res.status === 429) { await sleep((Number(res.headers.get("X-RateLimit-Reset")) || 5) * 1000); continue; }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     return Array.isArray(json) ? json : (json.data || []);
@@ -180,23 +115,18 @@ async function queryWindow(prefix, after, before) {
 }
 
 async function refillPool() {
-  let from = Number($("fromY").value), to = Number($("toY").value);
-  if (from > to) [from, to] = [to, from];
-  const start = Date.UTC(from, 0, 1) / 1000;
-  const end = Math.min(Date.UTC(to + 1, 0, 1) / 1000, Date.now() / 1000 - 3600);
-  const after = Math.floor(start + Math.random() * (end - start));
-  const before = after + 3 * 3600;  // 3-hour window at a random point in time
-  // Older posts mostly used http://, newer https://
+  const end = Date.now() / 1000 - 3600;
+  const after = Math.floor(START + Math.random() * (end - START));
+  const before = after + 3 * 3600;
   const results = await Promise.allSettled([
     queryWindow("https://i.imgur.com/", after, before),
     queryWindow("http://i.imgur.com/", after, before),
   ]);
-  let got = 0, failed = 0;
-  const sfw = $("sfw").checked;
+  if (results.every(r => r.status === "rejected")) throw results[0].reason;
   for (const r of results) {
-    if (r.status !== "fulfilled") { failed++; continue; }
+    if (r.status !== "fulfilled") continue;
     for (const post of r.value) {
-      if (sfw && post.over_18) continue;
+      if (SFW_ONLY && post.over_18) continue;
       const id = extractId(post.url);
       if (!id || seen.has(id)) continue;
       seen.add(id);
@@ -207,125 +137,126 @@ async function refillPool() {
         post: post.id ? `https://redd.it/${post.id}` : null,
         title: post.title || "",
       });
-      got++;
     }
   }
-  if (failed === results.length) {
-    apiFails++;
-    throw new Error(results[0].reason?.message || "fetch failed");
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  apiFails = 0;
-  shuffle(pool);
-  return got;
+}
+
+// ===== candidate source 2 (fallback): random 7-char ID =====
+function randomCandidate() {
+  const buf = new Uint32Array(7);
+  crypto.getRandomValues(buf);
+  let id = "";
+  for (const n of buf) id += CHARS[n % CHARS.length];
+  return { id };
 }
 
 async function nextCandidate() {
-  while (running) {
-    if (pool.length) return pool.pop();
+  if (!useArchive) return randomCandidate();
+  while (!pool.length) {
     if (!fetching) fetching = refillPool().finally(() => { fetching = null; });
-    try { await fetching; }
-    catch (e) {
-      if (apiFails >= 3) {
-        running = false;
-        setStats(`アーカイブAPIに接続できませんでした（${e.message}）。時間をおいて試すか「ランダムID」方式を使ってください。`, true);
-        return null;
-      }
+    try { await fetching; apiFails = 0; }
+    catch {
+      if (++apiFails >= 3) { useArchive = false; return randomCandidate(); }
       await sleep(1500);
     }
   }
-  return null;
+  return pool.pop();
 }
 
-// ---- brute-force source ----
-function randomId() {
-  const len = Number($("len").value);
-  const buf = new Uint32Array(len);
-  crypto.getRandomValues(buf);
-  let s = "";
-  for (const n of buf) s += CHARS[n % CHARS.length];
-  return s;
+// ===== check + preload in one request =====
+// "h" = 1024px thumbnail. Missing images redirect to removed.png (161x81).
+function load(c) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.referrerPolicy = "no-referrer";
+    const t = setTimeout(() => { img.src = ""; resolve(null); }, 10000);
+    img.onload = async () => {
+      clearTimeout(t); errStreak = 0;
+      if (img.naturalWidth === 161 && img.naturalHeight === 81) return resolve(null);
+      try { await img.decode(); } catch {}
+      resolve(img);
+    };
+    img.onerror = () => { clearTimeout(t); errStreak++; resolve(null); };
+    img.src = `https://i.imgur.com/${c.id}h.jpg`;
+  });
 }
 
-// ---- rendering ----
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-function addImage(c) {
-  const fig = document.createElement("figure");
-  fig.className = "item";
-  const img = document.createElement("img");
-  img.referrerPolicy = "no-referrer";
-  img.loading = "lazy";
-  img.alt = c.title || c.id;
-  if (c.title) img.title = c.title;
-  img.src = `https://i.imgur.com/${c.id}l.jpg`;
-  img.onclick = () => openViewer(`https://i.imgur.com/${c.id}.jpg`);
-  const meta = document.createElement("div");
-  meta.className = "meta";
-  const date = c.date ? c.date.toISOString().slice(0, 10) : c.id;
-  const reddit = c.post ? ` · <a href="${esc(c.post)}" target="_blank" rel="noopener noreferrer">r/${esc(c.sub)}</a>` : "";
-  meta.innerHTML = `<span>${esc(date)}${reddit}</span><a href="https://imgur.com/${esc(c.id)}" target="_blank" rel="noopener noreferrer">imgur ↗</a>`;
-  fig.append(img, meta);
-  grid.prepend(fig);
-}
-
-// ---- workers ----
-async function worker(source) {
-  while (running && found < target) {
-    if (errStreak > 30) {
-      updateStats(" — Imgurの制限回避のため待機中");
-      await sleep(5000);
-      errStreak = 0;
-    }
-    let c;
-    if (source === "reddit") {
-      c = await nextCandidate();
-      if (!c) return;
-    } else {
-      const id = randomId();
-      if (seen.has(id)) continue;
-      seen.add(id);
-      c = { id };
-    }
-    const ok = await probe(c.id);
-    if (!running) return;
-    tried++;
-    if (ok && found < target) { found++; addImage(c); }
-    updateStats(running ? " — 探索中…" : "");
+async function worker() {
+  for (;;) {
+    if (queue.length >= QUEUE_MAX) { await sleep(400); continue; }
+    if (errStreak > 30) { await sleep(5000); errStreak = 0; }
+    const c = await nextCandidate();
+    if (seen.has("v:" + c.id)) continue;
+    seen.add("v:" + c.id);
+    const img = await load(c);
+    if (!img) continue;
+    c.src = img.src;
+    c.ref = img;               // keep decoded image alive
+    queue.push(c);
+    onQueueChanged();
   }
 }
 
-async function start() {
-  if (!$("append").checked) grid.innerHTML = "";
-  const source = $("mode").value;
-  tried = 0; found = 0; errStreak = 0; apiFails = 0;
-  if (source !== "reddit") pool = [];
-  target = Number($("count").value);
-  running = true;
-  $("go").disabled = true; $("stop").disabled = false;
-  setStats("探索中…");
-  const n = source === "reddit" ? 6 : 10;
-  await Promise.all(Array.from({ length: n }, () => worker(source)));
-  const wasError = stats.classList.contains("err");
-  running = false;
-  $("go").disabled = false; $("stop").disabled = true;
-  if (!wasError) updateStats(" — 完了");
+// ===== display =====
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+function show(c) {
+  photo.src = c.src;
+  photo.alt = c.title || c.id;
+  photo.dataset.full = `https://i.imgur.com/${c.id}.jpg`;
+  photo.hidden = false;
+  loading.hidden = true;
+  const parts = [`<a href="https://imgur.com/${esc(c.id)}" target="_blank" rel="noopener noreferrer">imgur.com/${esc(c.id)}</a>`];
+  if (c.date) parts.push(esc(c.date.toISOString().slice(0, 10)));
+  if (c.post) parts.push(`<a href="${esc(c.post)}" target="_blank" rel="noopener noreferrer">r/${esc(c.sub)}</a>`);
+  linkBox.innerHTML = parts.join(" · ");
+}
+function showLoading(text) {
+  photo.hidden = true;
+  loading.hidden = false;
+  $("loadingText").textContent = text;
+  linkBox.innerHTML = "&nbsp;";
 }
 
-function openViewer(src) {
-  const v = $("viewer");
-  v.querySelector("img").src = src;
-  v.classList.add("open");
+function next() {
+  if (queue.length) { show(queue.shift()); return; }
+  waiting = true;
+  showLoading("次の画像を探しています…");
 }
-$("viewer").onclick = () => $("viewer").classList.remove("open");
+
+function onQueueChanged() {
+  if (!started && queue.length >= QUEUE_READY) {
+    started = true;
+    btn.disabled = false;
+    next();
+  } else if (waiting) {
+    waiting = false;
+    next();
+  }
+}
+
+btn.addEventListener("click", next);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") $("viewer").classList.remove("open");
-  if (e.key === " " && !running && document.activeElement === document.body) { e.preventDefault(); start(); }
+  if (e.key === "Escape") { $("viewer").classList.remove("open"); return; }
+  if (e.target === btn) return;   // native button activation handles it
+  if ((e.key === " " || e.key === "Enter" || e.key === "ArrowRight") && !btn.disabled) {
+    e.preventDefault();
+    if (!e.repeat) next();
+  }
 });
-$("go").onclick = start;
-$("stop").onclick = () => { running = false; };
-// Changing the period or NSFW filter invalidates queued candidates
-$("fromY").onchange = $("toY").onchange = $("sfw").onchange = () => { pool = []; };
+photo.addEventListener("click", () => {
+  const v = $("viewer");
+  v.querySelector("img").src = photo.dataset.full;
+  v.classList.add("open");
+});
+$("viewer").addEventListener("click", () => $("viewer").classList.remove("open"));
+
+for (let i = 0; i < WORKERS; i++) worker();
 </script>
 </body>
 </html>
