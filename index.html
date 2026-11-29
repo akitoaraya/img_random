@@ -32,6 +32,9 @@
   #photo[hidden] { display: none; }
   #loading { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
   #loading[hidden] { display: none; }
+  .gauge { width: min(240px, 70%); height: 8px; border-radius: 99px; background: rgba(127,127,127,.25); overflow: hidden; }
+  #gaugeFill { height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .35s ease-out; }
+  #loadingSub { font-size: 12px; opacity: .8; min-height: 18px; font-variant-numeric: tabular-nums; }
   .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--muted); border-top-color: transparent; opacity: .6; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .bottom { padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -50,7 +53,6 @@
   .buttons button:disabled { opacity: .55; cursor: default; }
   #next { flex: 1; background: var(--accent); color: #fff; }
   #next:active { background: var(--accent-press); }
-  #next.spin svg { animation: spin .45s ease-out; }
   #histBtn { width: 60px; flex: none; background: var(--tile); color: var(--tile-fg); }
 
   /* history drawer */
@@ -63,9 +65,15 @@
     transform: translateX(105%); transition: transform .38s cubic-bezier(.2, .9, .25, 1.12);
   }
   #drawer.open { transform: translateX(0); }
-  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 10px 18px; }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 10px 18px; }
+  .drawer-head h2 { font-size: 17px; }
   .drawer-head h2 { margin: 0; font-size: 16px; }
-  #closeDrawer { width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font-size: 22px; cursor: pointer; }
+  #closeDrawer {
+    width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--tile); color: var(--tile-fg);
+    display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  #closeDrawer svg { width: 22px; height: 22px; }
+  #closeDrawer:active { transform: translateY(1px); }
   #histGrid {
     flex: 1; overflow-y: auto; padding: 4px 12px calc(16px + env(safe-area-inset-bottom));
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-content: start;
@@ -84,7 +92,12 @@
 
 <div id="stage">
   <img id="photo" alt="" referrerpolicy="no-referrer" hidden>
-  <div id="loading"><div class="spinner"></div><span id="loadingText">画像を探しています…</span></div>
+  <div id="loading">
+    <div class="spinner"></div>
+    <span id="loadingText">ローディング中……</span>
+    <div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="gaugeFill"></div></div>
+    <span id="loadingSub">&nbsp;</span>
+  </div>
 </div>
 
 <div class="bottom">
@@ -101,7 +114,7 @@
 
 <div id="backdrop"></div>
 <aside id="drawer" aria-label="履歴" aria-hidden="true">
-  <div class="drawer-head"><h2>履歴</h2><button id="closeDrawer" aria-label="閉じる">×</button></div>
+  <div class="drawer-head"><h2>履歴</h2><button id="closeDrawer" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="histGrid"></div>
 </aside>
 
@@ -111,10 +124,12 @@
 // ===== settings =====
 const API = "https://arctic-shift.photon-reddit.com/api/posts/search";
 const START = Date.UTC(2013, 0, 1) / 1000;
-const QUEUE_READY = 3;     // hits needed before the first image is shown
-const QUEUE_MAX = 15;      // keep this many images preloaded in the background
+const QUEUE_READY = 3;      // hits needed before the first image is shown
+const QUEUE_MAX = 15;       // keep this many images preloaded in the background
 const WORKERS = 6;
-const SFW_ONLY = false;
+const API_TIMEOUT = 12000;  // never wait forever for the archive
+const IMG_TIMEOUT = 10000;
+const STORE_KEY = "randomImgur.candidates.v1";
 const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 const $ = (id) => document.getElementById(id);
@@ -122,15 +137,37 @@ const photo = $("photo"), loading = $("loading"), linkBox = $("link"), btn = $("
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ===== state =====
-const queue = [];          // ready-to-show hits (already downloaded)
-let pool = [];             // unverified candidates
-let fetching = null;
-let useArchive = true, apiFails = 0, errStreak = 0;
-let waiting = false;       // user pressed the button while the queue was empty
-let started = false;
+const queue = [];           // verified + downloaded, ready to show
+let pool = [];              // unverified candidates
+let fetching = null;        // in-flight archive request
+let apiFails = 0, apiCooldownUntil = 0;
+let imgErrStreak = 0, imgCooldownUntil = 0;
+let waiting = false, started = false;
+let checked = 0, checkedAtStage = 0, need = QUEUE_READY, haveAtStage = 0;
 const seen = new Set();
 
-// ===== candidate source 1: Reddit archive =====
+// ===== persistence: keep unshown candidate IDs (not images) across reloads =====
+function saveCandidates() {
+  try {
+    const keep = [...queue, ...pool.slice(-500)].map(c => ({ ...c, ref: undefined, src: undefined, date: c.date ? +c.date : null }));
+    localStorage.setItem(STORE_KEY, JSON.stringify(keep));
+  } catch {}
+}
+function restoreCandidates() {
+  try {
+    const list = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+    for (const c of list) {
+      if (!c || !c.id || seen.has(c.id)) continue;
+      seen.add(c.id);
+      pool.push({ ...c, date: c.date ? new Date(c.date) : null });
+    }
+    pool.reverse();          // pop() takes the ones that were first in line
+  } catch {}
+}
+addEventListener("pagehide", saveCandidates);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveCandidates(); });
+
+// ===== source 1: Reddit archive =====
 const ID_RE = /i\.imgur\.com\/([A-Za-z0-9]{5,8})\.(?:jpe?g|png|gifv?|mp4|webp)/i;
 function extractId(url) {
   const m = ID_RE.exec(url || "");
@@ -143,36 +180,48 @@ function extractId(url) {
 async function queryWindow(prefix, after, before) {
   const p = new URLSearchParams({
     url: prefix, after: String(after), before: String(before),
-    limit: "100", sort: "asc", fields: "id,url,created_utc,subreddit,over_18,title",
+    limit: "100", fields: "id,url,created_utc,subreddit,title",
   });
-  if (SFW_ONLY) p.set("over_18", "false");
-  for (let i = 0; i < 3; i++) {
-    const res = await fetch(`${API}?${p}`);
-    if (res.status === 429) { await sleep((Number(res.headers.get("X-RateLimit-Reset")) || 5) * 1000); continue; }
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), API_TIMEOUT);
+  try {
+    const res = await fetch(`${API}?${p}`, { signal: ctrl.signal });
+    if (res.status === 429) {
+      const wait = Number(res.headers.get("X-RateLimit-Reset")) || 10;
+      apiCooldownUntil = Math.max(apiCooldownUntil, Date.now() + wait * 1000);
+      throw new Error("rate limited");
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     return Array.isArray(json) ? json : (json.data || []);
+  } finally {
+    clearTimeout(t);
   }
-  return [];
 }
 
 async function refillPool() {
-  const end = Date.now() / 1000 - 3600;
+  const end = Date.now() / 1000 - 86400;
   const after = Math.floor(START + Math.random() * (end - START));
   const before = after + 3 * 3600;
   const results = await Promise.allSettled([
     queryWindow("https://i.imgur.com/", after, before),
     queryWindow("http://i.imgur.com/", after, before),
   ]);
-  if (results.every(r => r.status === "rejected")) throw results[0].reason;
+  if (results.every(r => r.status === "rejected")) {
+    apiFails++;
+    // back off: 2s, 4s, 8s … up to 60s, then keep retrying
+    apiCooldownUntil = Math.max(apiCooldownUntil, Date.now() + Math.min(60, 2 ** apiFails) * 1000);
+    return;
+  }
+  apiFails = 0;
+  const fresh = [];
   for (const r of results) {
     if (r.status !== "fulfilled") continue;
     for (const post of r.value) {
-      if (SFW_ONLY && post.over_18) continue;
       const id = extractId(post.url);
       if (!id || seen.has(id)) continue;
       seen.add(id);
-      pool.push({
+      fresh.push({
         id,
         date: post.created_utc ? new Date(post.created_utc * 1000) : null,
         sub: post.subreddit,
@@ -181,13 +230,21 @@ async function refillPool() {
       });
     }
   }
-  for (let i = pool.length - 1; i > 0; i--) {
+  for (let i = fresh.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
+    [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
   }
+  pool.unshift(...fresh);   // restored candidates (end of array) are used first
+  if (!fresh.length) apiCooldownUntil = Math.max(apiCooldownUntil, Date.now() + 500);
 }
 
-// ===== candidate source 2 (fallback): random 7-char ID =====
+function kickRefill() {
+  if (fetching || Date.now() < apiCooldownUntil) return fetching;
+  fetching = refillPool().catch(() => {}).finally(() => { fetching = null; });
+  return fetching;
+}
+
+// ===== source 2: random 7-char ID (used only while the archive is unavailable) =====
 function randomCandidate() {
   const buf = new Uint32Array(7);
   crypto.getRandomValues(buf);
@@ -197,16 +254,17 @@ function randomCandidate() {
 }
 
 async function nextCandidate() {
-  if (!useArchive) return randomCandidate();
-  while (!pool.length) {
-    if (!fetching) fetching = refillPool().finally(() => { fetching = null; });
-    try { await fetching; apiFails = 0; }
-    catch {
-      if (++apiFails >= 3) { useArchive = false; return randomCandidate(); }
-      await sleep(1500);
+  for (;;) {
+    if (pool.length) {
+      if (pool.length < 50) kickRefill();     // refill ahead of time
+      return pool.pop();
     }
+    const f = kickRefill();
+    if (f) { await f; continue; }             // request finished (bounded by timeout)
+    // archive is cooling down after errors: don't sit idle
+    if (apiFails >= 2) return randomCandidate();
+    await sleep(Math.min(1000, Math.max(100, apiCooldownUntil - Date.now())));
   }
-  return pool.pop();
 }
 
 // ===== check + preload in one request =====
@@ -215,33 +273,64 @@ function load(c) {
   return new Promise((resolve) => {
     const img = new Image();
     img.referrerPolicy = "no-referrer";
-    const t = setTimeout(() => { img.src = ""; resolve(null); }, 10000);
-    img.onload = async () => {
-      clearTimeout(t); errStreak = 0;
-      if (img.naturalWidth === 161 && img.naturalHeight === 81) return resolve(null);
-      try { await img.decode(); } catch {}
-      resolve(img);
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+    const t = setTimeout(() => { img.src = ""; finish(null); }, IMG_TIMEOUT);
+    img.onload = () => {
+      imgErrStreak = 0;
+      if (img.naturalWidth === 161 && img.naturalHeight === 81) return finish(null);
+      // decode() can stall on some browsers; don't let it block
+      Promise.race([img.decode().catch(() => {}), sleep(3000)]).then(() => finish(img));
     };
-    img.onerror = () => { clearTimeout(t); errStreak++; resolve(null); };
+    img.onerror = () => {
+      if (++imgErrStreak > 20) { imgCooldownUntil = Date.now() + 8000; imgErrStreak = 0; }
+      finish(null);
+    };
     img.src = `https://i.imgur.com/${c.id}h.jpg`;
   });
 }
 
 async function worker() {
   for (;;) {
-    if (queue.length >= QUEUE_MAX) { await sleep(400); continue; }
-    if (errStreak > 30) { await sleep(5000); errStreak = 0; }
-    const c = await nextCandidate();
-    if (seen.has("v:" + c.id)) continue;
-    seen.add("v:" + c.id);
-    const img = await load(c);
-    if (!img) continue;
-    c.src = img.src;
-    c.ref = img;               // keep decoded image alive
-    queue.push(c);
-    onQueueChanged();
+    try {
+      if (queue.length >= QUEUE_MAX) { await sleep(400); continue; }
+      if (Date.now() < imgCooldownUntil) { await sleep(500); continue; }
+      const c = await nextCandidate();
+      if (seen.has("v:" + c.id)) continue;
+      seen.add("v:" + c.id);
+      const img = await load(c);
+      checked++;
+      if (img) {
+        c.src = img.src;
+        c.ref = img;            // keep decoded image alive
+        queue.push(c);
+        onQueueChanged();
+      }
+      renderProgress();
+    } catch (e) {
+      await sleep(1000);        // a worker must never die
+    }
   }
 }
+
+// ===== loading gauge =====
+function renderProgress() {
+  if (loading.hidden) return;
+  const have = Math.min(queue.length, need);
+  // each found image fills one step; within a step the bar creeps forward as candidates are checked
+  const creep = 1 - Math.exp(-(checked - checkedAtStage) / 40);
+  const pct = Math.min(99, ((have + creep * 0.9) / need) * 100);
+  $("gaugeFill").style.width = pct.toFixed(1) + "%";
+  let sub = need > 1 ? `${have} / ${need}枚 準備完了 · ` : "";
+  sub += `${checked}件確認`;
+  const now = Date.now();
+  if (now < imgCooldownUntil) sub += " · Imgurの混雑待ち";
+  else if (now < apiCooldownUntil && !pool.length) sub += ` · アーカイブ再接続まで${Math.ceil((apiCooldownUntil - now) / 1000)}秒`;
+  else if (fetching && !pool.length) sub += " · アーカイブに問い合わせ中";
+  $("loadingSub").textContent = sub;
+  if (have > haveAtStage) { haveAtStage = have; checkedAtStage = checked; }
+}
+setInterval(renderProgress, 500);
 
 // ===== display =====
 function esc(s) {
@@ -254,7 +343,7 @@ function show(c, fromHistory = false) {
   current = c;
   if (!fromHistory) histList.push(c);
   if (drawer.classList.contains("open")) renderHistory();
-  photo.src = c.src;
+  photo.src = c.src || `https://i.imgur.com/${c.id}h.jpg`;
   photo.alt = c.title || c.id;
   photo.dataset.full = `https://i.imgur.com/${c.id}.jpg`;
   photo.hidden = false;
@@ -264,28 +353,31 @@ function show(c, fromHistory = false) {
   if (c.post) parts.push(`<a href="${esc(c.post)}" target="_blank" rel="noopener noreferrer">r/${esc(c.sub)}</a>`);
   linkBox.innerHTML = parts.join(" · ");
 }
-function showLoading(text) {
+function showLoading(n) {
+  need = n; haveAtStage = 0; checkedAtStage = checked;
   photo.hidden = true;
   loading.hidden = false;
-  $("loadingText").textContent = text;
   linkBox.innerHTML = "&nbsp;";
+  $("gaugeFill").style.width = "0%";
+  renderProgress();
 }
 
 function next() {
-  btn.classList.remove("spin"); void btn.offsetWidth; btn.classList.add("spin");
   if (queue.length) { show(queue.shift()); return; }
   waiting = true;
-  showLoading("次の画像を探しています…");
+  showLoading(1);
 }
 
 function onQueueChanged() {
   if (!started && queue.length >= QUEUE_READY) {
     started = true;
     btn.disabled = false;
-    next();
+    $("gaugeFill").style.width = "100%";
+    setTimeout(next, 200);     // let the gauge visibly reach 100%
   } else if (waiting) {
     waiting = false;
-    next();
+    $("gaugeFill").style.width = "100%";
+    setTimeout(next, 150);
   }
 }
 
@@ -343,6 +435,9 @@ photo.addEventListener("click", () => {
 });
 $("viewer").addEventListener("click", () => $("viewer").classList.remove("open"));
 
+// ===== start =====
+restoreCandidates();
+showLoading(QUEUE_READY);
 for (let i = 0; i < WORKERS; i++) worker();
 </script>
 </body>
