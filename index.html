@@ -3,118 +3,162 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1e1e">
 <title>Random Imgur</title>
 <style>
-  :root {
-    --bg: #f6f6f4; --fg: #1d1d1b; --muted: #6b6b66; --stage: #e9e9e5;
-    --accent: #1bb76e; --accent-press: #16985b;
-    --tile: #e3e3de; --tile-fg: #2a2a28; --panel: #ffffff; --shadow: rgba(0,0,0,.18);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #121212; --fg: #ececea; --muted: #9a9a94; --stage: #1c1c1c; --accent: #22c574; --accent-press: #1ba463;
-      --tile: #23253a; --tile-fg: #ffffff; --panel: #17182a; --shadow: rgba(0,0,0,.5); }
-  }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
-    background: var(--bg); color: var(--fg);
-    font: 15px/1.5 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-    /* fixed three-row layout: title / image / controls — controls never move */
-    display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+    font: 13px/1.4 "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; color: #333;
+    /* fixed layout: top bar / card — the card's footer (buttons) never moves */
+    display: grid; grid-template-rows: auto minmax(0, 1fr);
     height: 100dvh; overflow: hidden;
+    background-color: #1a1240;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Ccircle cx='94' cy='41' r='0.8' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='36' cy='8' r='1' fill='%23fff' opacity='0.95'/%3E%3Ccircle cx='320' cy='306' r='0.6' fill='%23fff' opacity='0.69'/%3E%3Ccircle cx='144' cy='312' r='0.5' fill='%23fff' opacity='0.52'/%3E%3Ccircle cx='377' cy='10' r='1.3' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='320' cy='77' r='0.7' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='347' cy='384' r='0.7' fill='%23fff' opacity='0.41'/%3E%3Ccircle cx='242' cy='269' r='1' fill='%23fff' opacity='0.51'/%3E%3Ccircle cx='99' cy='112' r='1' fill='%23fff' opacity='0.90'/%3E%3Ccircle cx='3' cy='117' r='1.3' fill='%23fff' opacity='0.92'/%3E%3Ccircle cx='339' cy='203' r='0.8' fill='%23fff' opacity='0.63'/%3E%3Ccircle cx='115' cy='181' r='0.6' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='325' cy='17' r='0.5' fill='%23fff' opacity='0.65'/%3E%3Ccircle cx='399' cy='208' r='1.3' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='137' cy='399' r='0.6' fill='%23fff' opacity='0.39'/%3E%3Ccircle cx='365' cy='254' r='0.8' fill='%23fff' opacity='0.53'/%3E%3Ccircle cx='142' cy='299' r='0.7' fill='%23fff' opacity='0.76'/%3E%3Ccircle cx='79' cy='129' r='0.5' fill='%23fff' opacity='0.81'/%3E%3Ccircle cx='111' cy='233' r='0.6' fill='%23fff' opacity='0.43'/%3E%3Ccircle cx='374' cy='116' r='0.5' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='279' cy='358' r='0.7' fill='%23fff' opacity='0.83'/%3E%3Ccircle cx='384' cy='7' r='0.7' fill='%23fff' opacity='0.56'/%3E%3Ccircle cx='61' cy='261' r='1' fill='%23fff' opacity='0.79'/%3E%3Ccircle cx='31' cy='247' r='0.8' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='100' cy='240' r='0.6' fill='%23fff' opacity='0.57'/%3E%3Ccircle cx='4' cy='18' r='0.6' fill='%23fff' opacity='0.59'/%3E%3Ccircle cx='322' cy='399' r='1' fill='%23fff' opacity='0.41'/%3E%3Ccircle cx='393' cy='170' r='0.6' fill='%23fff' opacity='0.42'/%3E%3Ccircle cx='25' cy='295' r='1' fill='%23fff' opacity='0.79'/%3E%3Ccircle cx='60' cy='16' r='0.8' fill='%23fff' opacity='0.73'/%3E%3Ccircle cx='129' cy='14' r='1' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='399' cy='261' r='0.6' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='97' cy='164' r='0.5' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='177' cy='259' r='0.8' fill='%23fff' opacity='0.89'/%3E%3Ccircle cx='199' cy='13' r='0.7' fill='%23fff' opacity='0.51'/%3E%3Ccircle cx='210' cy='309' r='0.8' fill='%23fff' opacity='0.92'/%3E%3Ccircle cx='57' cy='21' r='0.7' fill='%23fff' opacity='0.72'/%3E%3Ccircle cx='396' cy='161' r='1.3' fill='%23fff' opacity='0.78'/%3E%3Ccircle cx='316' cy='298' r='0.8' fill='%23fff' opacity='0.60'/%3E%3Ccircle cx='172' cy='372' r='1' fill='%23fff' opacity='0.93'/%3E%3Ccircle cx='370' cy='135' r='1.3' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='360' cy='126' r='0.8' fill='%23fff' opacity='0.69'/%3E%3Ccircle cx='262' cy='274' r='0.7' fill='%23fff' opacity='0.57'/%3E%3Ccircle cx='157' cy='199' r='0.7' fill='%23fff' opacity='0.98'/%3E%3Ccircle cx='267' cy='18' r='1' fill='%23fff' opacity='0.43'/%3E%3Ccircle cx='387' cy='267' r='0.5' fill='%23fff' opacity='0.92'/%3E%3Ccircle cx='275' cy='186' r='0.8' fill='%23fff' opacity='0.84'/%3E%3Ccircle cx='371' cy='87' r='0.5' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='63' cy='244' r='0.7' fill='%23fff' opacity='0.43'/%3E%3Ccircle cx='324' cy='313' r='0.6' fill='%23fff' opacity='0.71'/%3E%3Ccircle cx='351' cy='81' r='1.3' fill='%23fff' opacity='0.75'/%3E%3Ccircle cx='327' cy='225' r='0.8' fill='%23fff' opacity='0.94'/%3E%3Ccircle cx='176' cy='32' r='1.3' fill='%23fff' opacity='0.74'/%3E%3Ccircle cx='196' cy='346' r='1' fill='%23fff' opacity='0.85'/%3E%3Ccircle cx='17' cy='32' r='1' fill='%23fff' opacity='0.94'/%3E%3Ccircle cx='119' cy='139' r='0.5' fill='%23fff' opacity='0.41'/%3E%3Ccircle cx='217' cy='152' r='0.7' fill='%23fff' opacity='0.60'/%3E%3Ccircle cx='303' cy='342' r='0.8' fill='%23fff' opacity='0.41'/%3E%3Ccircle cx='46' cy='248' r='0.7' fill='%23fff' opacity='0.68'/%3E%3Ccircle cx='174' cy='343' r='0.8' fill='%23fff' opacity='0.39'/%3E%3Ccircle cx='353' cy='78' r='0.7' fill='%23fff' opacity='0.95'/%3E%3Ccircle cx='191' cy='47' r='1' fill='%23fff' opacity='0.46'/%3E%3Ccircle cx='350' cy='71' r='0.6' fill='%23fff' opacity='0.56'/%3E%3Ccircle cx='344' cy='103' r='0.5' fill='%23fff' opacity='0.81'/%3E%3Ccircle cx='2' cy='125' r='1' fill='%23fff' opacity='0.42'/%3E%3Ccircle cx='314' cy='240' r='1' fill='%23fff' opacity='0.40'/%3E%3Ccircle cx='98' cy='339' r='0.7' fill='%23fff' opacity='0.50'/%3E%3Ccircle cx='72' cy='346' r='0.5' fill='%23fff' opacity='0.79'/%3E%3Ccircle cx='244' cy='125' r='0.8' fill='%23fff' opacity='0.86'/%3E%3Ccircle cx='227' cy='375' r='1' fill='%23fff' opacity='0.86'/%3E%3Ccircle cx='245' cy='177' r='0.6' fill='%23fff' opacity='0.51'/%3E%3Ccircle cx='239' cy='394' r='0.7' fill='%23fff' opacity='0.44'/%3E%3Ccircle cx='33' cy='58' r='1' fill='%23fff' opacity='0.47'/%3E%3Ccircle cx='361' cy='149' r='1' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='270' cy='353' r='0.5' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='374' cy='72' r='1.3' fill='%23fff' opacity='0.59'/%3E%3Ccircle cx='70' cy='353' r='1' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='380' cy='332' r='0.7' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='381' cy='63' r='1' fill='%23fff' opacity='0.99'/%3E%3Ccircle cx='264' cy='397' r='0.5' fill='%23fff' opacity='0.84'/%3E%3Ccircle cx='387' cy='47' r='1.3' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='355' cy='89' r='1.3' fill='%23fff' opacity='0.55'/%3E%3Ccircle cx='371' cy='162' r='1' fill='%23fff' opacity='0.50'/%3E%3Ccircle cx='196' cy='88' r='0.7' fill='%23fff' opacity='0.50'/%3E%3Ccircle cx='131' cy='251' r='0.8' fill='%23fff' opacity='0.93'/%3E%3Ccircle cx='160' cy='160' r='0.7' fill='%23fff' opacity='0.53'/%3E%3Ccircle cx='165' cy='5' r='0.6' fill='%23fff' opacity='0.93'/%3E%3Ccircle cx='183' cy='224' r='0.7' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='155' cy='11' r='1' fill='%23fff' opacity='0.39'/%3E%3Ccircle cx='390' cy='395' r='0.7' fill='%23fff' opacity='0.74'/%3E%3C/svg%3E") 0 0/400px 400px,
+      radial-gradient(ellipse at 75% 20%, rgba(190,90,220,.55), transparent 55%),
+      radial-gradient(ellipse at 15% 80%, rgba(80,60,200,.55), transparent 55%),
+      linear-gradient(#1a1240, #2b1650 50%, #120c2a);
+    background-attachment: fixed;
   }
-  h1 { margin: 0; padding: 14px 16px 10px; font-size: 18px; text-align: center; letter-spacing: .02em; }
+
+  /* ---- top bar ---- */
+  .bar {
+    height: calc(42px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top);
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(#3a3a3a, #1e1e1e); border-bottom: 1px solid #000;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 3px rgba(0,0,0,.4);
+  }
+  .bar h1 { margin: 0; font: bold 17px "Helvetica Neue", Arial, sans-serif; color: #eee; text-shadow: 0 -1px 0 #000; }
+  .bar h1 span { color: #b48ae6; }
+
+  /* ---- card ---- */
+  .wrap { min-height: 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; justify-content: center; }
+  .card {
+    flex: 1; max-width: 560px; min-height: 0; display: flex; flex-direction: column;
+    background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.35); overflow: hidden;
+  }
   #stage {
-    position: relative; margin: 0 16px; border-radius: 12px; background: var(--stage);
-    overflow: hidden; display: flex; align-items: center; justify-content: center;
+    position: relative; flex: 1; min-height: 0; margin: 10px; border: 1px solid #d4d4d4; border-radius: 4px;
+    background: #f4f4f4; box-shadow: inset 0 1px 3px rgba(0,0,0,.12); overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
   }
   #photo { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-in; }
   #photo[hidden] { display: none; }
-  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
-  #loading[hidden] { display: none; }
-  .gauge { width: min(240px, 70%); height: 8px; border-radius: 99px; background: rgba(127,127,127,.25); overflow: hidden; }
-  #gaugeFill { height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .35s ease-out; }
-  #loadingSub { font-size: 12px; opacity: .8; min-height: 18px; font-variant-numeric: tabular-nums; }
-  .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--muted); border-top-color: transparent; opacity: .6; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .bottom { padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #link {
-    height: 20px; max-width: 100%; font-size: 13px; color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+    height: 22px; padding: 0 12px; font-size: 12px; color: #999; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  #link a { color: inherit; }
-  .buttons { width: min(420px, 100%); display: flex; gap: 10px; }
-  .buttons button {
-    height: 60px; border: 0; border-radius: 16px; cursor: pointer; display: grid; place-items: center;
+  #link a { color: #7a4cc2; text-decoration: none; }
+  #link a:hover { text-decoration: underline; }
+  .foot { padding: 10px; border-top: 1px solid #e3e3e3; background: linear-gradient(#f9f9f9, #ececec); display: flex; gap: 8px; }
+
+  /* ---- glossy 2012 buttons ---- */
+  .btn {
+    height: 50px; border-radius: 5px; display: grid; place-items: center; cursor: pointer; padding: 0;
     touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
   }
-  .buttons button svg { width: 30px; height: 30px; }
-  .buttons button:active { transform: translateY(1px); }
-  .buttons button:disabled { opacity: .55; cursor: default; }
-  #next { flex: 1; background: var(--accent); color: #fff; }
-  #next:active { background: var(--accent-press); }
-  #histBtn { width: 60px; flex: none; background: var(--tile); color: var(--tile-fg); }
+  .btn svg { width: 24px; height: 24px; }
+  .purple {
+    flex: 1; color: #fff; border: 1px solid #4a2785;
+    background: linear-gradient(#a57ee0, #7c4fc9 50%, #6b3fb8 51%, #5c32a6);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 1px 2px rgba(0,0,0,.3);
+  }
+  .purple svg { filter: drop-shadow(0 -1px 0 rgba(0,0,0,.4)); }
+  .purple:active { background: linear-gradient(#5c32a6, #6b3fb8 50%, #7c4fc9); box-shadow: inset 0 2px 4px rgba(0,0,0,.35); }
+  .purple:disabled { opacity: .6; cursor: default; }
+  .grey {
+    width: 54px; flex: none; color: #555; border: 1px solid #aaa;
+    background: linear-gradient(#fff, #e6e6e6); box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0,0,0,.2);
+  }
+  .grey svg { filter: drop-shadow(0 1px 0 #fff); }
+  .grey:active { background: linear-gradient(#dcdcdc, #f2f2f2); box-shadow: inset 0 2px 3px rgba(0,0,0,.2); }
 
-  /* history drawer */
-  #backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.4); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 20; }
+  /* ---- loading ---- */
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; color: #888; font-size: 13px; text-shadow: 0 1px 0 #fff; }
+  #loading[hidden] { display: none; }
+  .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #ccc; border-top-color: #7c4fc9; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .gauge {
+    width: min(240px, 70%); height: 14px; border-radius: 7px; padding: 2px;
+    background: linear-gradient(#d9d9d9, #eee); border: 1px solid #bbb; box-shadow: inset 0 1px 2px rgba(0,0,0,.2);
+  }
+  #gaugeFill {
+    height: 100%; width: 0; border-radius: 5px; transition: width .35s ease-out;
+    background:
+      repeating-linear-gradient(-45deg, rgba(255,255,255,.18) 0 6px, transparent 6px 12px),
+      linear-gradient(#a57ee0, #6b3fb8);
+    background-size: 17px 17px, auto;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4);
+    animation: stripes .6s linear infinite;
+  }
+  @keyframes stripes { to { background-position: 17px 0, 0 0; } }
+
+  /* ---- history drawer ---- */
+  #backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 20; }
   #backdrop.open { opacity: 1; pointer-events: auto; }
   #drawer {
     position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 86vw); z-index: 21;
-    background: var(--panel); box-shadow: -8px 0 30px var(--shadow);
-    border-radius: 18px 0 0 18px; display: flex; flex-direction: column;
+    background: #fff; border-left: 1px solid #999; box-shadow: -4px 0 20px rgba(0,0,0,.5);
+    display: flex; flex-direction: column;
     transform: translateX(105%); transition: transform .38s cubic-bezier(.2, .9, .25, 1.12);
   }
   #drawer.open { transform: translateX(0); }
-  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 10px 18px; }
-  .drawer-head h2 { font-size: 17px; }
-  .drawer-head h2 { margin: 0; font-size: 16px; }
-  #closeDrawer {
-    width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--tile); color: var(--tile-fg);
-    display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  .drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: calc(8px + env(safe-area-inset-top)) 10px 8px 14px;
+    background: linear-gradient(#3a3a3a, #1e1e1e); border-bottom: 1px solid #000;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
   }
-  #closeDrawer svg { width: 22px; height: 22px; }
-  #closeDrawer:active { transform: translateY(1px); }
+  .drawer-head h2 { margin: 0; font-size: 16px; color: #eee; text-shadow: 0 -1px 0 #000; }
+  #closeDrawer { width: 44px; height: 38px; }
+  #closeDrawer svg { width: 20px; height: 20px; }
   #histGrid {
-    flex: 1; overflow-y: auto; padding: 4px 12px calc(16px + env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-content: start;
+    flex: 1; overflow-y: auto; padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+    background: #f4f4f4; box-shadow: inset 0 1px 3px rgba(0,0,0,.1);
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start;
   }
-  #histGrid button { padding: 0; border: 0; border-radius: 8px; overflow: hidden; aspect-ratio: 1; background: var(--stage); cursor: pointer; position: relative; }
-  #histGrid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  #histGrid button.current { outline: 3px solid var(--accent); outline-offset: -3px; }
-  .hist-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; text-align: center; padding: 40px 0; }
+  /* square tiles via padding-top (aspect-ratio on <button> is unreliable in Safari) */
+  #histGrid button {
+    display: block; position: relative; width: 100%; height: 0; padding: 100% 0 0; margin: 0;
+    border: 1px solid #ccc; border-radius: 4px; overflow: hidden; background: #fff; cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,.2);
+  }
+  #histGrid img { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: cover; display: block; }
+  #histGrid button.current { border-color: #6b3fb8; box-shadow: 0 0 0 2px #7c4fc9; }
+  .hist-empty { grid-column: 1 / -1; color: #999; font-size: 13px; text-align: center; padding: 40px 0; text-shadow: 0 1px 0 #fff; }
+
   #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; z-index: 10; cursor: zoom-out; }
   #viewer.open { display: flex; }
   #viewer img { max-width: 98vw; max-height: 96vh; }
 </style>
 </head>
 <body>
-<h1>Random Imgur</h1>
+<div class="bar"><h1>Random <span>Imgur</span></h1></div>
 
-<div id="stage">
-  <img id="photo" alt="" referrerpolicy="no-referrer" hidden>
-  <div id="loading">
-    <div class="spinner"></div>
-    <span id="loadingText">ローディング中……</span>
-    <div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="gaugeFill"></div></div>
-    <span id="loadingSub">&nbsp;</span>
+<div class="wrap"><div class="card">
+  <div id="stage">
+    <img id="photo" alt="" referrerpolicy="no-referrer" hidden>
+    <div id="loading">
+      <div class="spinner"></div>
+      <span id="loadingText">ローディング中……</span>
+      <div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="gaugeFill"></div></div>
+    </div>
   </div>
-</div>
-
-<div class="bottom">
   <div id="link">&nbsp;</div>
-  <div class="buttons">
-    <button id="next" disabled aria-label="次の画像">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+  <div class="foot">
+    <button id="next" class="btn purple" disabled aria-label="次の画像">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
     </button>
-    <button id="histBtn" aria-label="履歴">
+    <button id="histBtn" class="btn grey" aria-label="履歴">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M4 4v5h5"/><path d="M12 8v4l2.5 2.5"/></svg>
     </button>
   </div>
-</div>
+</div></div>
 
 <div id="backdrop"></div>
 <aside id="drawer" aria-label="履歴" aria-hidden="true">
-  <div class="drawer-head"><h2>履歴</h2><button id="closeDrawer" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="drawer-head"><h2>履歴</h2><button id="closeDrawer" class="btn grey" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="histGrid"></div>
 </aside>
 
@@ -321,13 +365,6 @@ function renderProgress() {
   const creep = 1 - Math.exp(-(checked - checkedAtStage) / 40);
   const pct = Math.min(99, ((have + creep * 0.9) / need) * 100);
   $("gaugeFill").style.width = pct.toFixed(1) + "%";
-  let sub = need > 1 ? `${have} / ${need}枚 準備完了 · ` : "";
-  sub += `${checked}件確認`;
-  const now = Date.now();
-  if (now < imgCooldownUntil) sub += " · Imgurの混雑待ち";
-  else if (now < apiCooldownUntil && !pool.length) sub += ` · アーカイブ再接続まで${Math.ceil((apiCooldownUntil - now) / 1000)}秒`;
-  else if (fetching && !pool.length) sub += " · アーカイブに問い合わせ中";
-  $("loadingSub").textContent = sub;
   if (have > haveAtStage) { haveAtStage = have; checkedAtStage = checked; }
 }
 setInterval(renderProgress, 500);
