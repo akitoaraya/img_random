@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Random Imgur</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --fg: #1d1d1b; --muted: #6b6b66; --card: #ffffff;
+    --line: #dcdcd6; --accent: #1bb76e; --warn: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141414; --fg: #ececea; --muted: #9a9a94; --card: #1e1e1e; --line: #333; --accent: #2bd583; --warn: #f59e0b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  header { padding: 20px 16px 8px; max-width: 1200px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0; }
+  .controls { max-width: 1200px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button, select { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+  .stats { color: var(--muted); font-size: 13px; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .warn { max-width: 1200px; margin: 0 auto; padding: 0 16px; color: var(--warn); font-size: 13px; }
+  #grid { max-width: 1200px; margin: 0 auto; padding: 16px; columns: 4 240px; column-gap: 12px; }
+  .item { break-inside: avoid; margin: 0 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .item img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+  .item .meta { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 12px; color: var(--muted); }
+  .item a { color: inherit; }
+  #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; z-index: 10; cursor: zoom-out; }
+  #viewer img { max-width: 96vw; max-height: 92vh; }
+  #viewer.open { display: flex; }
+  footer { max-width: 1200px; margin: 0 auto; padding: 16px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Random Imgur</h1>
+  <p class="sub">Imgur の画像IDをランダム生成し、実在する画像だけを表示します。7文字ID ≒ 2013年〜現在の画像。</p>
+</header>
+
+<div class="controls">
+  <button id="go" class="primary">ランダム表示</button>
+  <button id="stop" disabled>停止</button>
+  <label>枚数
+    <select id="count">
+      <option>1</option><option>4</option><option selected>12</option><option>24</option><option>48</option>
+    </select>
+  </label>
+  <label>ID長
+    <select id="len">
+      <option value="7" selected>7文字（2013〜2026）</option>
+      <option value="5">5文字（〜2012頃）</option>
+      <option value="mix">ミックス</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="append"> 追加表示</label>
+  <span class="stats" id="stats">待機中</span>
+</div>
+<p class="warn">⚠ 完全ランダムのため、不適切な画像（NSFW等）が表示される可能性があります。</p>
+
+<main id="grid"></main>
+<div id="viewer"><img alt=""></div>
+
+<footer>
+  仕組み：<code>i.imgur.com/&lt;ID&gt;t.jpg</code>（小サムネ）を読み込み、削除済み/存在しないIDで返される
+  <code>removed.png</code>（161×81）でなければヒットとみなします。ヒット率は数%程度なので、並列で探索します。
+</footer>
+
+<script>
+const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const CONCURRENCY = 10;
+const $ = (id) => document.getElementById(id);
+const grid = $("grid"), stats = $("stats");
+
+let running = false, tried = 0, found = 0, target = 0, errStreak = 0;
+const seen = new Set();
+
+function randomId() {
+  const sel = $("len").value;
+  const len = sel === "mix" ? (Math.random() < 0.5 ? 5 : 7) : Number(sel);
+  const buf = new Uint32Array(len);
+  crypto.getRandomValues(buf);
+  let s = "";
+  for (const n of buf) s += CHARS[n % CHARS.length];
+  return s;
+}
+
+// Resolves to true if the ID exists, false if not.
+function probe(id) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.referrerPolicy = "no-referrer";
+    const t = setTimeout(() => { img.src = ""; resolve(false); }, 8000);
+    img.onload = () => {
+      clearTimeout(t);
+      errStreak = 0;
+      // Missing images redirect to removed.png (161x81)
+      resolve(!(img.naturalWidth === 161 && img.naturalHeight === 81));
+    };
+    img.onerror = () => { clearTimeout(t); errStreak++; resolve(false); };
+    img.src = `https://i.imgur.com/${id}t.jpg`;
+  });
+}
+
+function addImage(id) {
+  const fig = document.createElement("figure");
+  fig.className = "item";
+  const img = document.createElement("img");
+  img.referrerPolicy = "no-referrer";
+  img.loading = "lazy";
+  img.alt = id;
+  // "l" = large thumbnail (640px); click opens original
+  img.src = `https://i.imgur.com/${id}l.jpg`;
+  img.onclick = () => openViewer(`https://i.imgur.com/${id}.jpg`);
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.innerHTML = `<span>${id}</span><a href="https://imgur.com/${id}" target="_blank" rel="noopener noreferrer">imgurで開く ↗</a>`;
+  fig.append(img, meta);
+  grid.prepend(fig);
+}
+
+function updateStats(extra = "") {
+  const rate = tried ? ((found / tried) * 100).toFixed(1) : "0.0";
+  stats.textContent = `試行 ${tried} / ヒット ${found}（${rate}%）${extra}`;
+}
+
+async function worker() {
+  while (running && found < target) {
+    if (errStreak > 30) {           // likely rate-limited (429) or blocked
+      updateStats(" — 待機中（制限回避）");
+      await new Promise(r => setTimeout(r, 5000));
+      errStreak = 0;
+    }
+    const id = randomId();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const ok = await probe(id);
+    if (!running) return;
+    tried++;
+    if (ok && found < target) { found++; addImage(id); }
+    updateStats();
+  }
+}
+
+async function start() {
+  if (!$("append").checked) grid.innerHTML = "";
+  tried = 0; found = 0; errStreak = 0;
+  target = Number($("count").value);
+  running = true;
+  $("go").disabled = true; $("stop").disabled = false;
+  updateStats(" — 探索中…");
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  running = false;
+  $("go").disabled = false; $("stop").disabled = true;
+  updateStats(" — 完了");
+}
+
+function openViewer(src) {
+  const v = $("viewer");
+  v.querySelector("img").src = src;
+  v.classList.add("open");
+}
+$("viewer").onclick = () => $("viewer").classList.remove("open");
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") $("viewer").classList.remove("open");
+  if (e.key === " " && !running && document.activeElement === document.body) { e.preventDefault(); start(); }
+});
+$("go").onclick = start;
+$("stop").onclick = () => { running = false; };
+</script>
+</body>
+</html>
