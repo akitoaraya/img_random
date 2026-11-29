@@ -34,7 +34,6 @@
   #loading[hidden] { display: none; }
   .gauge { width: min(240px, 70%); height: 8px; border-radius: 99px; background: rgba(127,127,127,.25); overflow: hidden; }
   #gaugeFill { height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .35s ease-out; }
-  #loadingSub { font-size: 12px; opacity: .8; min-height: 18px; font-variant-numeric: tabular-nums; }
   .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--muted); border-top-color: transparent; opacity: .6; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .bottom { padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -76,10 +75,14 @@
   #closeDrawer:active { transform: translateY(1px); }
   #histGrid {
     flex: 1; overflow-y: auto; padding: 4px 12px calc(16px + env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-content: start;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start;
   }
-  #histGrid button { padding: 0; border: 0; border-radius: 8px; overflow: hidden; aspect-ratio: 1; background: var(--stage); cursor: pointer; position: relative; }
-  #histGrid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* square tiles via padding-top (aspect-ratio on <button> is unreliable in Safari) */
+  #histGrid button {
+    display: block; position: relative; width: 100%; height: 0; padding: 100% 0 0; margin: 0;
+    border: 0; border-radius: 8px; overflow: hidden; background: var(--stage); cursor: pointer;
+  }
+  #histGrid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   #histGrid button.current { outline: 3px solid var(--accent); outline-offset: -3px; }
   .hist-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; text-align: center; padding: 40px 0; }
   #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; z-index: 10; cursor: zoom-out; }
@@ -96,7 +99,6 @@
     <div class="spinner"></div>
     <span id="loadingText">ローディング中……</span>
     <div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="gaugeFill"></div></div>
-    <span id="loadingSub">&nbsp;</span>
   </div>
 </div>
 
@@ -321,13 +323,6 @@ function renderProgress() {
   const creep = 1 - Math.exp(-(checked - checkedAtStage) / 40);
   const pct = Math.min(99, ((have + creep * 0.9) / need) * 100);
   $("gaugeFill").style.width = pct.toFixed(1) + "%";
-  let sub = need > 1 ? `${have} / ${need}枚 準備完了 · ` : "";
-  sub += `${checked}件確認`;
-  const now = Date.now();
-  if (now < imgCooldownUntil) sub += " · Imgurの混雑待ち";
-  else if (now < apiCooldownUntil && !pool.length) sub += ` · アーカイブ再接続まで${Math.ceil((apiCooldownUntil - now) / 1000)}秒`;
-  else if (fetching && !pool.length) sub += " · アーカイブに問い合わせ中";
-  $("loadingSub").textContent = sub;
   if (have > haveAtStage) { haveAtStage = have; checkedAtStage = checked; }
 }
 setInterval(renderProgress, 500);
