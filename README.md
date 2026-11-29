@@ -3,7 +3,7 @@
 ボタンを押すたびに、2013年〜現在の Imgur 画像をランダムに1枚表示する静的サイト。
 
 - ページを開いた時点で裏で画像を探索・先読みしてキューに溜め、ボタンで順に表示（待ち時間なしで連続表示できる）
-- 画像の候補は Reddit 投稿アーカイブ [Arctic Shift](https://arctic-shift.photon-reddit.com/) から、ランダムな時刻に投稿された i.imgur.com リンクを取得（NSFW投稿は除外）
+- 画像の候補は Reddit 投稿アーカイブ [Arctic Shift](https://arctic-shift.photon-reddit.com/) から、ランダムな時刻に投稿された i.imgur.com リンクを取得
 - アーカイブに接続できない場合は、7文字IDの完全ランダム生成に自動で切り替え
 - 削除済み画像（`removed.png` 161×81）は除外
 - 操作：ボタン / Space / Enter / → で次へ、画像クリックで原寸表示
